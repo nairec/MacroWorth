@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-aura-900: #07070d;
+  --color-aura-800: #0b0b18;
+  --color-aura-700: #111128;
+}
+
+@layer base {
+  body {
+    @apply bg-aura-900 text-white/80 antialiased;
+  }
+}
