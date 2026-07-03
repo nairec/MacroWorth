@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import type { User } from "@/lib/auth";
+import { logout, type User } from "@/lib/auth";
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +41,18 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      router.push("/login");
+      router.refresh();
+    } catch {
+      setError("Failed to sign out");
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <section className="min-w-0 max-w-2xl space-y-6">
@@ -114,6 +129,21 @@ export default function ProfilePage() {
         </div>
         <button className="rounded-xl border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-lg transition hover:bg-white/20">
           Save Keys
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-6 backdrop-blur-xl">
+        <h2 className="text-sm font-semibold text-white/70">Session</h2>
+        <p className="mt-1 text-xs text-white/30">
+          Sign out of your account on this device.
+        </p>
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          disabled={isLoggingOut}
+          className="mt-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-300/90 backdrop-blur-lg transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoggingOut ? "Signing out..." : "Sign out"}
         </button>
       </div>
     </section>
