@@ -4,10 +4,24 @@
   --color-aura-900: #07070d;
   --color-aura-800: #0b0b18;
   --color-aura-700: #111128;
+  --spacing-page-x: 1rem;
+  --spacing-page-y: 1rem;
+  --width-sidebar: 15rem;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --spacing-page-x: 1.5rem;
+    --spacing-page-y: 1.5rem;
+  }
 }
 
 @layer base {
   body {
     @apply bg-aura-900 text-white/80 antialiased;
+  }
+
+  body.sidebar-open {
+    overflow: hidden;
   }
 }

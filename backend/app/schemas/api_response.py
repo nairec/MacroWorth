@@ -50,3 +50,22 @@ def build_stock_api_response(
     )
     response["market_research"] = market_research or {}
     return response
+
+
+def build_comparison_api_response(
+    *,
+    status: bool,
+    asset_type: str,
+    elements: list[dict[str, Any]] | None = None,
+    charts: dict[str, Any] | None = None,
+    validation_errors: list[str] | None = None,
+    from_cache: bool = False,
+) -> dict[str, Any]:
+    return {
+        "status": status,
+        "asset_type": asset_type,
+        "elements": elements or [],
+        "charts": charts or {},
+        "validation_errors": validation_errors or [],
+        "from_cache": from_cache,
+    }

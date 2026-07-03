@@ -154,7 +154,7 @@ function StockResults({
           </div>
         )}
 
-        <aside className="space-y-5 lg:border-l lg:border-white/[0.06] lg:pl-8">
+        <aside className="min-w-0 space-y-5 lg:border-l lg:border-white/[0.06] lg:pl-8">
           <MetricList
             title="Valuation"
             items={[
@@ -315,7 +315,7 @@ export default function AnalyzeStockPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-3">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <input
           type="text"
           value={query}

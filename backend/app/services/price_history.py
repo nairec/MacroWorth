@@ -27,7 +27,12 @@ def build_price_history_payload(
     }
 
 
-def fetch_price_history(ticker: str, exch_code: str | None = None) -> dict[str, Any]:
+def fetch_price_history(
+    ticker: str,
+    exch_code: str | None = None,
+    *,
+    allow_etf: bool = False,
+) -> dict[str, Any]:
     """Return max available daily close prices for charting."""
     try:
         import yfinance as yf
@@ -42,7 +47,9 @@ def fetch_price_history(ticker: str, exch_code: str | None = None) -> dict[str, 
                 continue
 
             quote_type = (info.get("quoteType") or "EQUITY").upper()
-            if quote_type in ("ETF", "MUTUALFUND"):
+            if quote_type == "MUTUALFUND":
+                return {}
+            if quote_type == "ETF" and not allow_etf:
                 return {}
 
             history = candidate.history(period="max", auto_adjust=True)

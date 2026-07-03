@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { BACKEND_URL } from "@/lib/auth";
 import { normalizeAnalyzeStockResponse } from "@/lib/stock-analysis";
 
-const BACKEND_URL = "http://127.0.0.1:8000";
 const TIMEOUT_MS = 300_000;
 
 export async function GET(request: NextRequest) {

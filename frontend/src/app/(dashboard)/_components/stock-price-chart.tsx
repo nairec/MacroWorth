@@ -8,6 +8,7 @@ import {
   type PriceHistoryPeriod,
   filterPriceHistory,
 } from "@/lib/stock-analysis";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 const PERIOD_OPTIONS: { label: string; value: PriceHistoryPeriod }[] = [
   { label: "1M", value: "1_month" },
@@ -39,6 +40,7 @@ export default function StockPriceChart({
   compact = false,
 }: StockPriceChartProps) {
   const [period, setPeriod] = useState<PriceHistoryPeriod>("1_year");
+  const isWide = useMediaQuery("(min-width: 640px)");
 
   const filtered = useMemo(
     () => filterPriceHistory(history, period),
@@ -56,7 +58,7 @@ export default function StockPriceChart({
   const option = useMemo(
     () => ({
       animation: true,
-      grid: { left: 48, right: 16, top: 16, bottom: 28 },
+      grid: { left: isWide ? 48 : 36, right: isWide ? 16 : 8, top: 16, bottom: 28 },
       tooltip: {
         trigger: "axis" as const,
         backgroundColor: "rgba(10, 14, 23, 0.95)",
@@ -116,14 +118,14 @@ export default function StockPriceChart({
       ],
       backgroundColor: "transparent",
     }),
-    [filtered, history.currency],
+    [filtered, history.currency, isWide],
   );
 
   if (!history.dates.length) return null;
 
   return (
     <div className={compact ? "space-y-3" : "space-y-4"}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div>
           {!compact && (
             <p className="text-[11px] font-medium uppercase tracking-widest text-white/40">
@@ -163,7 +165,7 @@ export default function StockPriceChart({
       </div>
       <ReactECharts
         option={option}
-        style={{ height: compact ? 260 : 320, width: "100%" }}
+        style={{ height: compact ? "clamp(220px, 45vw, 260px)" : "clamp(220px, 45vw, 320px)", width: "100%" }}
         notMerge
         lazyUpdate
       />

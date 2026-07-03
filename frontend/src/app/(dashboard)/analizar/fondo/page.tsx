@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import WorldMap from "@/app/(dashboard)/_components/world-map";
+import ResponsiveDataView from "@/app/(dashboard)/_components/responsive-data-view";
 import {
   type AnalyzeFundResponse,
   type FundData,
@@ -37,7 +38,7 @@ function AsOfBadge({ date }: { date: string | null }) {
 
 function StatGrid({ items }: { items: [string, ReactNode][] }) {
   return (
-    <div className="grid gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
       {items.map(([label, value]) => (
         <div key={label}>
           <p className="text-[11px] font-medium uppercase tracking-widest text-white/40">
@@ -117,7 +118,7 @@ function FundResults({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="text-xl font-semibold text-white">
             {fund.fund_name || "Unknown Fund"}
@@ -133,7 +134,7 @@ function FundResults({
         </div>
 
         {result.sources.length > 0 && (
-          <div className="mt-1 shrink-0 text-right">
+          <div className="shrink-0 sm:text-right">
             <p className="text-[11px] font-medium uppercase tracking-widest text-white/30">
               Sources
             </p>
@@ -275,17 +276,9 @@ function FundResults({
           <Divider />
           <div className="space-y-4">
             <SectionTitle>Valuation &amp; Volatility by Period</SectionTitle>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[32rem] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-widest text-white/40">
-                    <th className="py-2 pr-4 font-medium">Period</th>
-                    <th className="py-2 pr-4 font-medium">P/E</th>
-                    <th className="py-2 pr-4 font-medium">P/B</th>
-                    <th className="py-2 font-medium">Volatility</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <ResponsiveDataView
+              mobile={
+                <div className="space-y-3">
                   {performancePeriods.map(([label, key]) => {
                     const risk = fund.risk_metrics_by_period?.[key];
                     const pe =
@@ -296,17 +289,69 @@ function FundResults({
                     const vol = risk?.volatility ?? fund.volatility_by_period?.[key];
                     if (pe == null && pb == null && !vol) return null;
                     return (
-                      <tr key={key} className="border-b border-white/[0.04] text-white/70">
-                        <td className="py-2.5 pr-4 text-white/50">{label}</td>
-                        <td className="py-2.5 pr-4">{pe != null ? pe.toFixed(2) : "—"}</td>
-                        <td className="py-2.5 pr-4">{pb != null ? pb.toFixed(2) : "—"}</td>
-                        <td className="py-2.5">{vol ?? "—"}</td>
-                      </tr>
+                      <article
+                        key={key}
+                        className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4"
+                      >
+                        <h4 className="text-sm font-medium text-white/70">{label}</h4>
+                        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                          <div>
+                            <dt className="text-[11px] uppercase tracking-widest text-white/35">P/E</dt>
+                            <dd className="mt-1 font-medium text-white/90">
+                              {pe != null ? pe.toFixed(2) : "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[11px] uppercase tracking-widest text-white/35">P/B</dt>
+                            <dd className="mt-1 font-medium text-white/90">
+                              {pb != null ? pb.toFixed(2) : "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[11px] uppercase tracking-widest text-white/35">Vol.</dt>
+                            <dd className="mt-1 font-medium text-white/90">{vol ?? "—"}</dd>
+                          </div>
+                        </dl>
+                      </article>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              }
+              desktop={
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[32rem] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-white/[0.06] text-[11px] uppercase tracking-widest text-white/40">
+                        <th className="py-2 pr-4 font-medium">Period</th>
+                        <th className="py-2 pr-4 font-medium">P/E</th>
+                        <th className="py-2 pr-4 font-medium">P/B</th>
+                        <th className="py-2 font-medium">Volatility</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {performancePeriods.map(([label, key]) => {
+                        const risk = fund.risk_metrics_by_period?.[key];
+                        const pe =
+                          risk?.price_earnings_ratio ??
+                          fund.price_earnings_ratio_by_period?.[key];
+                        const pb =
+                          risk?.price_book_ratio ?? fund.price_book_ratio_by_period?.[key];
+                        const vol = risk?.volatility ?? fund.volatility_by_period?.[key];
+                        if (pe == null && pb == null && !vol) return null;
+                        return (
+                          <tr key={key} className="border-b border-white/[0.04] text-white/70">
+                            <td className="py-2.5 pr-4 text-white/50">{label}</td>
+                            <td className="py-2.5 pr-4">{pe != null ? pe.toFixed(2) : "—"}</td>
+                            <td className="py-2.5 pr-4">{pb != null ? pb.toFixed(2) : "—"}</td>
+                            <td className="py-2.5">{vol ?? "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              }
+            />
           </div>
         </>
       )}
@@ -407,7 +452,7 @@ export default function AnalyzeFundPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-3">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <input
           type="text"
           value={query}

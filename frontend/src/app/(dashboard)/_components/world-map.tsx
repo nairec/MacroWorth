@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactECharts from "echarts-for-react";
 import * as echarts from "echarts";
 import { feature } from "topojson-client";
+
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { normalizeCountryName } from "./country-name-map";
 
 interface WorldMapProps {
@@ -42,6 +44,7 @@ function fixWinding(geom: Record<string, unknown>): Record<string, unknown> {
 export default function WorldMap({ data }: WorldMapProps) {
   const [ready, setReady] = useState(false);
   const chartRef = useRef<ReactECharts>(null);
+  const isWide = useMediaQuery("(min-width: 640px)");
 
   useEffect(() => {
     let cancelled = false;
@@ -75,71 +78,83 @@ export default function WorldMap({ data }: WorldMapProps) {
     };
   }, []);
 
+  const maxWeight = useMemo(
+    () => (data?.length ? Math.max(...data.map((d) => d.weight)) : 0),
+    [data],
+  );
+
+  const mapData = useMemo(
+    () =>
+      (data ?? []).map((d) => ({
+        name: normalizeCountryName(d.country),
+        value: d.weight,
+      })),
+    [data],
+  );
+
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        trigger: "item" as const,
+        formatter: (params: { name: string; value?: number }) => {
+          if (params.value == null) return `${params.name}: —`;
+          return `${params.name}: <strong>${params.value}%</strong>`;
+        },
+        backgroundColor: "rgba(10, 14, 23, 0.95)",
+        borderColor: "rgba(26, 39, 68, 0.6)",
+        borderWidth: 1,
+        textStyle: { color: "#ccc", fontSize: 12 },
+      },
+      visualMap: {
+        min: 0,
+        max: maxWeight || 1,
+        calculable: true,
+        text: ["High", "Low"] as [string, string],
+        textStyle: { color: "#888" },
+        inRange: {
+          color: ["#0d1421", "#1a2744", "#005580", "#0088aa", "#00d4ff"],
+        },
+        itemWidth: 10,
+        itemHeight: isWide ? 120 : 80,
+        left: isWide ? ("left" as const) : ("center" as const),
+        bottom: isWide ? 20 : 8,
+        orient: isWide ? ("vertical" as const) : ("horizontal" as const),
+      },
+      series: [
+        {
+          type: "map" as const,
+          map: "world",
+          roam: true,
+          data: mapData,
+          selectedMode: false as const,
+          label: { show: false },
+          boundingCoords: [[-180, -55], [180, 75]],
+          center: [10, 25],
+          zoom: 1.1,
+          itemStyle: {
+            borderColor: "#1a2744",
+            borderWidth: 0.3,
+            areaColor: "#0d1421",
+          },
+          emphasis: {
+            label: { show: true, color: "#fff", fontSize: 11 },
+            itemStyle: { areaColor: "#00d4ff" },
+          },
+        },
+      ],
+      backgroundColor: "transparent",
+    }),
+    [isWide, mapData, maxWeight],
+  );
+
   if (!ready || !data || data.length === 0) return null;
 
-  const maxWeight = Math.max(...data.map((d) => d.weight));
-  const mapData = data.map((d) => ({
-    name: normalizeCountryName(d.country),
-    value: d.weight,
-  }));
-
-  const option = {
-    tooltip: {
-      trigger: "item" as const,
-      formatter: (params: { name: string; value?: number }) => {
-        if (params.value == null) return `${params.name}: —`;
-        return `${params.name}: <strong>${params.value}%</strong>`;
-      },
-      backgroundColor: "rgba(10, 14, 23, 0.95)",
-      borderColor: "rgba(26, 39, 68, 0.6)",
-      borderWidth: 1,
-      textStyle: { color: "#ccc", fontSize: 12 },
-    },
-    visualMap: {
-      min: 0,
-      max: maxWeight || 1,
-      calculable: true,
-      text: ["High", "Low"] as [string, string],
-      textStyle: { color: "#888" },
-      inRange: {
-        color: ["#0d1421", "#1a2744", "#005580", "#0088aa", "#00d4ff"],
-      },
-      itemWidth: 10,
-      itemHeight: 120,
-      left: "left" as const,
-      bottom: 20,
-    },
-    series: [
-      {
-        type: "map" as const,
-        map: "world",
-        roam: true,
-        data: mapData,
-        selectedMode: false as const,
-        label: { show: false },
-        boundingCoords: [[-180, -55], [180, 75]],
-        center: [10, 25],
-        zoom: 1.1,
-        itemStyle: {
-          borderColor: "#1a2744",
-          borderWidth: 0.3,
-          areaColor: "#0d1421",
-        },
-        emphasis: {
-          label: { show: true, color: "#fff", fontSize: 11 },
-          itemStyle: { areaColor: "#00d4ff" },
-        },
-      },
-    ],
-    backgroundColor: "transparent",
-  };
-
   return (
-    <div className="w-full">
+    <div className="aspect-[4/3] w-full sm:aspect-[16/9]">
       <ReactECharts
         ref={chartRef}
         option={option}
-        style={{ height: 350, width: "100%" }}
+        style={{ height: "100%", width: "100%" }}
         notMerge
         lazyUpdate
       />
