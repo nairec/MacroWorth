@@ -7,7 +7,7 @@ El código vive en `backend/` dentro de un monorepo. Heroku debe construir **sol
 | Archivo | Propósito |
 |---------|-----------|
 | `Procfile` | Migraciones en `release`, uvicorn en `web` |
-| `runtime.txt` | Python 3.13.7 |
+| `.python-version` | Python 3.13 (uv en Heroku; no usar `runtime.txt`) |
 | `pyproject.toml` + `uv.lock` | Dependencias (uv; no usar `requirements.txt` junto a `uv.lock`) |
 | `.slugignore` | Excluye cachés y datos locales del slug |
 
