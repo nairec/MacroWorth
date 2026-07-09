@@ -1,0 +1,2 @@
+release: alembic upgrade head
+web: cd app && uvicorn main:macro_worth_app --host 0.0.0.0 --port $PORT --timeout-keep-alive 120
