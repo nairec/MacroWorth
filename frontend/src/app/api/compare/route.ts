@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { BACKEND_URL } from "@/lib/auth";
+import { proxyOptionalAuthRequest } from "@/lib/api-server";
 import { normalizeCompareResponse } from "@/lib/comparison";
 
 const TIMEOUT_MS = 300_000;
@@ -21,12 +21,14 @@ export async function GET(request: NextRequest) {
     input_b: inputB,
   });
 
-  const url = `${BACKEND_URL}/compare?${params.toString()}`;
+  const url = `/compare?${params.toString()}`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await proxyOptionalAuthRequest(url, {
+      signal: controller.signal,
+    });
     const raw = await response.json();
 
     if (!response.ok) {

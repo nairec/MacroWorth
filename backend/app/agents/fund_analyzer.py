@@ -14,7 +14,7 @@ def _get_llm() -> ChatOllama:
     return ChatOllama(
         model=os.getenv("OLLAMA_MODEL", "llama3.1:8b"),
         temperature=0.2,
-        num_ctx=16384,
+        num_ctx=8192,
         base_url=base_url,
     )
 

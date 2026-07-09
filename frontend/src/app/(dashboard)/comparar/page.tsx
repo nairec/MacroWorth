@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 
 import CompareFundamentals from "@/app/(dashboard)/_components/compare-fundamentals";
 import ComparePriceChart from "@/app/(dashboard)/_components/compare-price-chart";
@@ -65,6 +66,23 @@ function BlockedComparison({ result }: { result: CompareResponse }) {
 }
 
 export default function ComparePage() {
+  return (
+    <Suspense
+      fallback={
+        <section className="space-y-8">
+          <div className="h-8 w-48 animate-pulse rounded bg-white/5" />
+          <div className="h-10 w-full animate-pulse rounded bg-white/5" />
+        </section>
+      }
+    >
+      <CompareContent />
+    </Suspense>
+  );
+}
+
+function CompareContent() {
+  const searchParams = useSearchParams();
+  const historyLoadedRef = useRef<string | null>(null);
   const [queries, setQueries] = useState<Record<string, string>>({
     "Asset A": "",
     "Asset B": "",
@@ -72,6 +90,7 @@ export default function ComparePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CompareResponse | null>(null);
+  const [viewingHistory, setViewingHistory] = useState(false);
 
   function updateQuery(asset: string, value: string) {
     setQueries((prev) => ({ ...prev, [asset]: value }));
@@ -83,6 +102,7 @@ export default function ComparePage() {
     const inputB = queries["Asset B"].trim();
     if (!inputA || !inputB) return;
 
+    setViewingHistory(false);
     setLoading(true);
     setError(null);
     setResult(null);
@@ -105,6 +125,42 @@ export default function ComparePage() {
     }
   }
 
+  const loadFromHistory = useCallback(async (historyId: string) => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setViewingHistory(true);
+
+    try {
+      const response = await fetch(`/api/analyses/${historyId}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Could not load saved comparison");
+      }
+
+      const [left, right] = (data.input_key as string).split("|");
+      setQueries({
+        "Asset A": left ?? "",
+        "Asset B": right ?? "",
+      });
+      setResult(normalizeCompareResponse(data.payload));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load saved comparison");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const historyId = searchParams.get("history_id")?.trim();
+    if (!historyId || historyLoadedRef.current === historyId) {
+      return;
+    }
+    historyLoadedRef.current = historyId;
+    void loadFromHistory(historyId);
+  }, [searchParams, loadFromHistory]);
+
   const canCompare = ASSETS.every((asset) => queries[asset].trim());
 
   return (
@@ -112,7 +168,9 @@ export default function ComparePage() {
       <div>
         <h1 className="text-2xl font-bold text-white/90">Compare</h1>
         <p className="mt-1 text-sm text-white/40">
-          Compare two stocks or two funds side by side
+          {viewingHistory
+            ? "Viewing a saved comparison from your history"
+            : "Compare two stocks or two funds side by side"}
         </p>
       </div>
 

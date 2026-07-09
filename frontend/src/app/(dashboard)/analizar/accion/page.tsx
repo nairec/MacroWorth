@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 
 import Report from "@/app/(dashboard)/_components/report";
 import StockPriceChart from "@/app/(dashboard)/_components/stock-price-chart";
@@ -271,17 +272,21 @@ function StockResults({
   );
 }
 
-export default function AnalyzeStockPage() {
+function AnalyzeStockContent() {
+  const searchParams = useSearchParams();
+  const autoRunRef = useRef<string | null>(null);
+  const historyLoadedRef = useRef<string | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeStockResponse | null>(null);
+  const [viewingHistory, setViewingHistory] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = query.trim();
+  const runAnalysis = useCallback(async (symbol: string) => {
+    const trimmed = symbol.trim();
     if (!trimmed) return;
 
+    setViewingHistory(false);
     setLoading(true);
     setError(null);
     setResult(null);
@@ -302,6 +307,53 @@ export default function AnalyzeStockPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const loadFromHistory = useCallback(async (historyId: string) => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setViewingHistory(true);
+
+    try {
+      const response = await fetch(`/api/analyses/${historyId}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Could not load saved analysis");
+      }
+
+      setQuery(data.input_key);
+      setResult(normalizeAnalyzeStockResponse(data.payload));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load saved analysis");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const historyId = searchParams.get("history_id")?.trim();
+    if (historyId) {
+      if (historyLoadedRef.current !== historyId) {
+        historyLoadedRef.current = historyId;
+        void loadFromHistory(historyId);
+      }
+      return;
+    }
+
+    const ticker = searchParams.get("ticker")?.trim();
+    if (!ticker || autoRunRef.current === ticker) {
+      return;
+    }
+    autoRunRef.current = ticker;
+    setQuery(ticker);
+    void runAnalysis(ticker);
+  }, [searchParams, runAnalysis, loadFromHistory]);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runAnalysis(query);
   }
 
   const stock = result?.status ? result.structured_data : null;
@@ -311,7 +363,9 @@ export default function AnalyzeStockPage() {
       <div>
         <h1 className="text-2xl font-bold text-white/90">Analyze Stock</h1>
         <p className="mt-1 text-sm text-white/40">
-          Search for a stock by ticker and get an AI-powered analysis
+          {viewingHistory
+            ? "Viewing a saved analysis from your history"
+            : "Search for a stock by ticker and get an AI-powered analysis"}
         </p>
       </div>
 
@@ -346,5 +400,20 @@ export default function AnalyzeStockPage() {
       {result && !result.status && <BlockedAnalysis result={result} />}
       {stock && result && <StockResults stock={stock} result={result} />}
     </section>
+  );
+}
+
+export default function AnalyzeStockPage() {
+  return (
+    <Suspense
+      fallback={
+        <section className="space-y-8">
+          <div className="h-8 w-48 animate-pulse rounded bg-white/5" />
+          <div className="h-10 w-full animate-pulse rounded bg-white/5" />
+        </section>
+      }
+    >
+      <AnalyzeStockContent />
+    </Suspense>
   );
 }

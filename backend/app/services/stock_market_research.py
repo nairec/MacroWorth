@@ -18,9 +18,11 @@ MAX_SEARCH_RESULTS_PER_QUERY = 4
 MAX_NEWS_RESULTS_PER_QUERY = 5
 MAX_NEWS_SCRAPE_URLS = 4
 MAX_MARKET_SCRAPE_URLS = 2
-MAX_EXCERPT_CHARS = 2_500
-MAX_NEWS_CONTEXT_CHARS = 7_000
-MAX_MARKET_CONTEXT_CHARS = 7_000
+# Snippets from search are short; scraped pages get a tighter but sentence-aware cap.
+MAX_SNIPPET_CHARS = 400
+MAX_EXCERPT_CHARS = 1_000
+MAX_NEWS_CONTEXT_CHARS = 4_000
+MAX_MARKET_CONTEXT_CHARS = 3_000
 
 SourceType = Literal["news", "market"]
 
@@ -105,10 +107,22 @@ def _search_market(query: str) -> list[dict[str, Any]]:
 
 
 def _trim_excerpt(text: str, limit: int = MAX_EXCERPT_CHARS) -> str:
+    """Trim text at a sentence boundary when possible to preserve readable excerpts."""
     cleaned = re.sub(r"\n{3,}", "\n\n", text.strip())
     if len(cleaned) <= limit:
         return cleaned
-    return cleaned[: limit - 3].rstrip() + "..."
+
+    truncated = cleaned[:limit]
+    sentence_end = max(
+        truncated.rfind(". "),
+        truncated.rfind(".\n"),
+        truncated.rfind("! "),
+        truncated.rfind("? "),
+    )
+    if sentence_end >= int(limit * 0.55):
+        return truncated[: sentence_end + 1].rstrip()
+
+    return truncated[: limit - 3].rstrip() + "..."
 
 
 def _build_news_queries(profile: dict[str, Any]) -> list[tuple[str, str]]:
@@ -210,12 +224,12 @@ def _format_citation_block(
     citation: dict[str, Any],
     excerpt: str,
 ) -> str:
-    date_line = f"Fecha: {citation['date']}\n" if citation.get("date") else ""
-    type_line = "Tipo: noticia\n" if citation.get("source_type") == "news" else ""
+    """Compact citation block for the LLM (no URL — URLs stay in structured citations)."""
+    date_line = f" | {citation['date']}" if citation.get("date") else ""
+    type_prefix = "Noticia: " if citation.get("source_type") == "news" else ""
     return (
-        f"[{citation_id}] {citation['title']} ({citation['publisher']})\n"
-        f"URL: {citation['url']}\n"
-        f"{type_line}{date_line}"
+        f"[{citation_id}] {type_prefix}{citation['title']} "
+        f"({citation['publisher']}{date_line})\n"
         f"{excerpt}"
     )
 
@@ -237,7 +251,7 @@ def _append_citations(
 
     for url in ranked_urls:
         hit = hits_by_url[url]
-        excerpt = _trim_excerpt(hit.get("description", ""))
+        excerpt = _trim_excerpt(hit.get("description", ""), limit=MAX_SNIPPET_CHARS)
         is_news = hit.get("source_type") == "news"
 
         should_scrape = (
@@ -248,7 +262,7 @@ def _append_citations(
         if should_scrape:
             scraped = _scrape_url(url)
             if scraped and len(scraped) > len(excerpt):
-                excerpt = _trim_excerpt(scraped)
+                excerpt = _trim_excerpt(scraped, limit=MAX_EXCERPT_CHARS)
             if is_news:
                 news_scraped += 1
             else:
@@ -331,12 +345,12 @@ def gather_stock_market_research(fact_sheet: dict[str, Any]) -> dict[str, Any]:
 
     for url in market_urls:
         hit = hits_by_url[url]
-        excerpt = _trim_excerpt(hit.get("description", ""))
+        excerpt = _trim_excerpt(hit.get("description", ""), limit=MAX_SNIPPET_CHARS)
 
         if market_scraped < MAX_MARKET_SCRAPE_URLS:
             scraped = _scrape_url(url)
             if scraped and len(scraped) > len(excerpt):
-                excerpt = _trim_excerpt(scraped)
+                excerpt = _trim_excerpt(scraped, limit=MAX_EXCERPT_CHARS)
             market_scraped += 1
 
         if not excerpt:

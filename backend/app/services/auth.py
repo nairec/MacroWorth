@@ -73,3 +73,24 @@ def get_current_user(
             detail="User not found",
         )
     return user
+
+
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return None
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
+        token_data = TokenPayload.model_validate(payload)
+        user_id = UUID(token_data.sub)
+    except (JWTError, ValueError):
+        return None
+
+    return db.get(User, user_id)

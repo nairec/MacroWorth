@@ -12,6 +12,7 @@ from services.auth import (
     hash_password,
     verify_password,
 )
+from services.watchlist import seed_default_watchlist
 
 router = APIRouter(tags=["auth"])
 
@@ -40,6 +41,7 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> Token:
             detail="Email already registered",
         ) from None
     db.refresh(user)
+    seed_default_watchlist(db, user.id)
 
     access_token = create_access_token(user_id=user.id, email=user.email)
     return Token(

@@ -5,7 +5,10 @@ from typing import Any
 from langchain_ollama import ChatOllama
 
 from services.stock_fact_sheet import fact_sheet_json
-from services.stock_market_research import market_research_json
+
+# Skip the summarization LLM call when context is already short enough.
+SUMMARIZE_MIN_CHARS = 2_500
+LLM_NUM_CTX = 8_192
 
 
 def _get_llm() -> ChatOllama:
@@ -15,24 +18,63 @@ def _get_llm() -> ChatOllama:
     return ChatOllama(
         model=os.getenv("OLLAMA_MODEL", "llama3.1:8b"),
         temperature=0.2,
-        num_ctx=16384,
+        num_ctx=LLM_NUM_CTX,
         base_url=base_url,
     )
 
 
+def _invoke_llm(llm: ChatOllama, prompt: str) -> str:
+    response = llm.invoke(prompt)
+    content = response.content if hasattr(response, "content") else str(response)
+    return content.strip()
+
+
+def _build_summarize_prompt(context_text: str, news_count: int) -> str:
+    return f"""Eres un analista financiero. Condensa el siguiente contexto web sobre una acción cotizada.
+
+REGLAS ESTRICTAS:
+- Conserva TODOS los índices de cita [1], [2], etc. al mencionar hechos concretos.
+- Organiza en dos secciones: "Noticias recientes" y "Contexto de mercado".
+- Incluye fechas, nombres propios y cifras que aparezcan en las fuentes (no inventes datos).
+- Prioriza: resultados, guidance, movimientos de precio, sentimiento de inversores, competencia y riesgos.
+- No añadas opiniones ni información que no esté en el material.
+- Máximo 550 palabras. Hay {news_count} noticias en el material original.
+
+MATERIAL WEB:
+{context_text}
+"""
+
+
+def _summarize_web_context(
+    llm: ChatOllama,
+    context_text: str,
+    *,
+    news_count: int,
+) -> str:
+    """Step 1: condense web research while preserving citation indices."""
+    if not context_text:
+        return ""
+    if len(context_text) < SUMMARIZE_MIN_CHARS:
+        return context_text
+
+    try:
+        summary = _invoke_llm(llm, _build_summarize_prompt(context_text, news_count))
+        return summary or context_text
+    except Exception:
+        return context_text
+
+
 def _build_report_prompt(
     fact_sheet: dict[str, Any],
-    market_research: dict[str, Any] | None = None,
+    web_context: str,
+    *,
+    news_count: int,
 ) -> str:
-    research = market_research or {}
-    citations = research.get("citations") or []
-    context_text = research.get("context_text") or ""
-    has_web_context = bool(context_text and citations)
+    has_web_context = bool(web_context)
 
     web_rules = ""
     web_section = ""
     if has_web_context:
-        news_count = len(research.get("news") or [])
         web_rules = f"""
 - Incorpora las NOTICIAS RECIENTES y el contexto de mercado para explicar expectativas, miedos de inversores, oportunidades, competencia y decisiones recientes.
 - Relaciona explícitamente noticias y contexto con las cifras del fact sheet (valoración, márgenes, rendimiento, capitalización).
@@ -41,17 +83,8 @@ def _build_report_prompt(
 - No inventes noticias ni cifras que no aparezcan en el fact sheet o en el contexto web.
 - Incluye secciones breves: "Noticias recientes" y "Contexto de mercado", ambas con citas."""
         web_section = f"""
-CONTEXTO WEB (noticias + mercado — índice entre corchetes):
-{context_text}
-
-METADATOS DE CITAS:
-{market_research_json({
-    "citations": citations,
-    "news": research.get("news", []),
-    "news_queries": research.get("news_queries", []),
-    "market_queries": research.get("market_queries", []),
-    "retrieved_at": research.get("retrieved_at"),
-})}
+CONTEXTO WEB (resumen con índices de cita entre corchetes):
+{web_context}
 """
 
     return f"""Eres un analista financiero. Redacta un informe breve en español sobre esta acción cotizada.
@@ -77,13 +110,26 @@ def write_stock_report(
     if not fact_sheet:
         return ""
 
+    research = market_research or {}
+    context_text = research.get("context_text") or ""
+    news_count = len(research.get("news") or [])
+
     llm = _get_llm()
-    prompt = _build_report_prompt(fact_sheet, market_research)
+
+    web_context = _summarize_web_context(
+        llm,
+        context_text,
+        news_count=news_count,
+    )
+
+    prompt = _build_report_prompt(
+        fact_sheet,
+        web_context,
+        news_count=news_count,
+    )
 
     try:
-        response = llm.invoke(prompt)
-        content = response.content if hasattr(response, "content") else str(response)
-        return content.strip()
+        return _invoke_llm(llm, prompt)
     except Exception:
         return _fallback_report_from_json(fact_sheet, market_research)
 

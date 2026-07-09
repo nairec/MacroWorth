@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import WorldMap from "@/app/(dashboard)/_components/world-map";
 import ResponsiveDataView from "@/app/(dashboard)/_components/responsive-data-view";
 import {
@@ -401,16 +402,19 @@ function FundResults({
   );
 }
 
-export default function AnalyzeFundPage() {
+function AnalyzeFundContent() {
+  const searchParams = useSearchParams();
+  const autoRunRef = useRef<string | null>(null);
+  const historyLoadedRef = useRef<string | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inputWarning, setInputWarning] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeFundResponse | null>(null);
+  const [viewingHistory, setViewingHistory] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = query.trim();
+  const runAnalysis = useCallback(async (symbol: string) => {
+    const trimmed = symbol.trim();
     if (!trimmed) return;
 
     if (looksLikeIsin(trimmed) && !isValidIsin(trimmed)) {
@@ -419,6 +423,7 @@ export default function AnalyzeFundPage() {
       setInputWarning(null);
     }
 
+    setViewingHistory(false);
     setLoading(true);
     setError(null);
     setResult(null);
@@ -439,6 +444,54 @@ export default function AnalyzeFundPage() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  const loadFromHistory = useCallback(async (historyId: string) => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setInputWarning(null);
+    setViewingHistory(true);
+
+    try {
+      const response = await fetch(`/api/analyses/${historyId}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Could not load saved analysis");
+      }
+
+      setQuery(data.input_key);
+      setResult(normalizeAnalyzeFundResponse(data.payload));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load saved analysis");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const historyId = searchParams.get("history_id")?.trim();
+    if (historyId) {
+      if (historyLoadedRef.current !== historyId) {
+        historyLoadedRef.current = historyId;
+        void loadFromHistory(historyId);
+      }
+      return;
+    }
+
+    const isinOrName = searchParams.get("isin_or_name")?.trim();
+    if (!isinOrName || autoRunRef.current === isinOrName) {
+      return;
+    }
+    autoRunRef.current = isinOrName;
+    setQuery(isinOrName);
+    void runAnalysis(isinOrName);
+  }, [searchParams, runAnalysis, loadFromHistory]);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runAnalysis(query);
   }
 
   const fund = result?.status ? result.structured_data : null;
@@ -448,7 +501,9 @@ export default function AnalyzeFundPage() {
       <div>
         <h1 className="text-2xl font-bold text-white/90">Analyze Fund</h1>
         <p className="mt-1 text-sm text-white/40">
-          Search for a fund by ISIN or name and get an AI-powered analysis
+          {viewingHistory
+            ? "Viewing a saved analysis from your history"
+            : "Search for a fund by ISIN or name and get an AI-powered analysis"}
         </p>
       </div>
 
@@ -485,5 +540,20 @@ export default function AnalyzeFundPage() {
       {result && !result.status && <IncompleteAnalysis result={result} />}
       {fund && result && <FundResults fund={fund} result={result} />}
     </section>
+  );
+}
+
+export default function AnalyzeFundPage() {
+  return (
+    <Suspense
+      fallback={
+        <section className="space-y-8">
+          <div className="h-8 w-48 animate-pulse rounded bg-white/5" />
+          <div className="h-10 w-full animate-pulse rounded bg-white/5" />
+        </section>
+      }
+    >
+      <AnalyzeFundContent />
+    </Suspense>
   );
 }

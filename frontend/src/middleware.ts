@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { AUTH_COOKIE_NAME } from "@/lib/auth";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/analizar", "/comparar", "/perfil"];
+const PROTECTED_PREFIXES = ["/dashboard", "/historial", "/analizar", "/comparar", "/perfil"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -26,5 +26,12 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/analizar/:path*", "/comparar/:path*", "/perfil/:path*"],
+  matcher: [
+    "/dashboard/:path*",
+    "/historial",
+    "/historial/:path*",
+    "/analizar/:path*",
+    "/comparar/:path*",
+    "/perfil/:path*",
+  ],
 };
