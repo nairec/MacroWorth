@@ -8,15 +8,12 @@ El código vive en `backend/` dentro de un monorepo. Heroku debe construir **sol
 |---------|-----------|
 | `Procfile` | Migraciones en `release`, uvicorn en `web` |
 | `runtime.txt` | Python 3.13.7 |
-| `requirements.txt` | Dependencias pip (generado desde `uv.lock`) |
+| `pyproject.toml` + `uv.lock` | Dependencias (uv; no usar `requirements.txt` junto a `uv.lock`) |
 | `.slugignore` | Excluye cachés y datos locales del slug |
 
-Regenerar `requirements.txt` tras cambiar dependencias:
+## Notas
 
-```bash
-cd backend
-uv export --no-dev --format requirements-txt -o requirements.txt
-```
+- Heroku instala dependencias con **uv** (`pyproject.toml` + `uv.lock`). No añadas `requirements.txt` en el mismo directorio.
 
 ## Configuración inicial (una vez por app)
 
