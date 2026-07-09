@@ -37,6 +37,7 @@ export default function WatchlistGroupSelect({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listRef = useRef<Array<HTMLElement | null>>([]);
+  const labelsRef = useRef<Array<string | null>>([]);
 
   const selectedGroup = useMemo(
     () => groups.find((group) => group.id === value) ?? groups[0],
@@ -67,7 +68,7 @@ export default function WatchlistGroupSelect({
     loop: true,
   });
   const typeahead = useTypeahead(context, {
-    listRef,
+    listRef: labelsRef,
     activeIndex,
     selectedIndex: selectedIndex >= 0 ? selectedIndex : 0,
     onMatch: setActiveIndex,
@@ -127,6 +128,7 @@ export default function WatchlistGroupSelect({
                       key={group.id}
                       ref={(node) => {
                         listRef.current[index] = node;
+                        labelsRef.current[index] = group.name;
                       }}
                       role="option"
                       aria-selected={isSelected}

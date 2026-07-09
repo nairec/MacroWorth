@@ -8,7 +8,7 @@ type WatchlistGroupFilterProps = {
   groups: WatchlistGroup[];
   selectedGroupId: string | "all";
   onSelect: (groupId: string | "all") => void;
-  onCreateGroup: (name: string) => Promise<void>;
+  onCreateGroup: (name: string) => Promise<WatchlistGroup | void>;
   isCreating?: boolean;
   onDeleteGroup?: (groupId: string) => Promise<void>;
 };
