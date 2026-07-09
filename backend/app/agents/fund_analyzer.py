@@ -1,22 +1,8 @@
 import json
-import os
 from typing import Any
 
-from langchain_ollama import ChatOllama
-
+from agents.llm import get_llm, invoke_llm
 from services.etf_fact_sheet import fact_sheet_json
-
-
-def _get_llm() -> ChatOllama:
-    base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    if base_url.endswith("/v1"):
-        base_url = base_url[:-3]
-    return ChatOllama(
-        model=os.getenv("OLLAMA_MODEL", "llama3.1:8b"),
-        temperature=0.2,
-        num_ctx=8192,
-        base_url=base_url,
-    )
 
 
 def _build_report_prompt(fact_sheet: dict[str, Any]) -> str:
@@ -40,13 +26,10 @@ def write_fund_report(fact_sheet: dict[str, Any]) -> str:
     if not fact_sheet:
         return ""
 
-    llm = _get_llm()
     prompt = _build_report_prompt(fact_sheet)
 
     try:
-        response = llm.invoke(prompt)
-        content = response.content if hasattr(response, "content") else str(response)
-        return content.strip()
+        return invoke_llm(get_llm(), prompt)
     except Exception:
         return _fallback_report_from_json(fact_sheet)
 

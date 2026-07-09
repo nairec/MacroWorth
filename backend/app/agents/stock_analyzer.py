@@ -1,32 +1,11 @@
 import json
-import os
 from typing import Any
 
-from langchain_ollama import ChatOllama
-
+from agents.llm import get_llm, invoke_llm
 from services.stock_fact_sheet import fact_sheet_json
 
 # Skip the summarization LLM call when context is already short enough.
 SUMMARIZE_MIN_CHARS = 2_500
-LLM_NUM_CTX = 8_192
-
-
-def _get_llm() -> ChatOllama:
-    base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-    if base_url.endswith("/v1"):
-        base_url = base_url[:-3]
-    return ChatOllama(
-        model=os.getenv("OLLAMA_MODEL", "llama3.1:8b"),
-        temperature=0.2,
-        num_ctx=LLM_NUM_CTX,
-        base_url=base_url,
-    )
-
-
-def _invoke_llm(llm: ChatOllama, prompt: str) -> str:
-    response = llm.invoke(prompt)
-    content = response.content if hasattr(response, "content") else str(response)
-    return content.strip()
 
 
 def _build_summarize_prompt(context_text: str, news_count: int) -> str:
@@ -46,7 +25,6 @@ MATERIAL WEB:
 
 
 def _summarize_web_context(
-    llm: ChatOllama,
     context_text: str,
     *,
     news_count: int,
@@ -57,8 +35,9 @@ def _summarize_web_context(
     if len(context_text) < SUMMARIZE_MIN_CHARS:
         return context_text
 
+    llm = get_llm()
     try:
-        summary = _invoke_llm(llm, _build_summarize_prompt(context_text, news_count))
+        summary = invoke_llm(llm, _build_summarize_prompt(context_text, news_count))
         return summary or context_text
     except Exception:
         return context_text
@@ -114,10 +93,7 @@ def write_stock_report(
     context_text = research.get("context_text") or ""
     news_count = len(research.get("news") or [])
 
-    llm = _get_llm()
-
     web_context = _summarize_web_context(
-        llm,
         context_text,
         news_count=news_count,
     )
@@ -129,7 +105,7 @@ def write_stock_report(
     )
 
     try:
-        return _invoke_llm(llm, prompt)
+        return invoke_llm(get_llm(), prompt)
     except Exception:
         return _fallback_report_from_json(fact_sheet, market_research)
 

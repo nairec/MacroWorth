@@ -105,15 +105,25 @@ export default function ProfilePage() {
       <div className="space-y-4 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-6 backdrop-blur-xl">
         <h2 className="text-sm font-semibold text-white/70">API Keys</h2>
         <p className="text-xs text-white/30">
-          Configure your own LLM API keys for self-hosted inference.
+          Configure your own LLM API keys for cloud inference.
         </p>
         <div>
           <label className="mb-1 block text-xs font-medium text-white/40">
-            Ollama Base URL
+            Groq API Key
+          </label>
+          <input
+            type="password"
+            placeholder="gsk_..."
+            className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/90 placeholder-white/30 outline-none backdrop-blur-lg transition focus:border-white/20 focus:bg-white/[0.08]"
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-white/40">
+            Groq Model
           </label>
           <input
             type="text"
-            defaultValue="http://localhost:11434/v1"
+            defaultValue="llama-3.3-70b-versatile"
             className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/90 placeholder-white/30 outline-none backdrop-blur-lg transition focus:border-white/20 focus:bg-white/[0.08]"
           />
         </div>
