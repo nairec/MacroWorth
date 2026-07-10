@@ -1,7 +1,11 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+
+const inputClassName =
+  "mt-1 block w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-white/90 placeholder-white/30 outline-none backdrop-blur-lg transition focus:border-white/20 focus:bg-white/[0.08]";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -40,19 +44,19 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="space-y-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold text-white/90">Welcome back</h1>
-        <p className="mt-1 text-sm text-white/40">
+    <section className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-white/90 sm:text-3xl">
+          Welcome back
+        </h1>
+        <p className="mt-2 text-sm text-white/45">
           Sign in to your MacroWorth account
         </p>
       </div>
+
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div>
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-white/60"
-          >
+          <label htmlFor="email" className="block text-sm font-medium text-white/60">
             Email
           </label>
           <input
@@ -60,15 +64,13 @@ export default function LoginPage() {
             name="email"
             type="email"
             required
+            autoComplete="email"
             placeholder="you@example.com"
-            className="mt-1 block w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-white/90 placeholder-white/30 outline-none backdrop-blur-lg transition focus:border-white/20 focus:bg-white/[0.08]"
+            className={inputClassName}
           />
         </div>
         <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-white/60"
-          >
+          <label htmlFor="password" className="block text-sm font-medium text-white/60">
             Password
           </label>
           <input
@@ -76,8 +78,9 @@ export default function LoginPage() {
             name="password"
             type="password"
             required
+            autoComplete="current-password"
             placeholder="Enter your password"
-            className="mt-1 block w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm text-white/90 placeholder-white/30 outline-none backdrop-blur-lg transition focus:border-white/20 focus:bg-white/[0.08]"
+            className={inputClassName}
           />
         </div>
         {error ? (
@@ -93,14 +96,15 @@ export default function LoginPage() {
           {isSubmitting ? "Signing in..." : "Sign In"}
         </button>
       </form>
-      <p className="text-center text-xs text-white/30">
+
+      <p className="text-sm text-white/35">
         Don&apos;t have an account?{" "}
-        <a
+        <Link
           href="/register"
-          className="text-white/60 underline underline-offset-4 transition hover:text-white/90"
+          className="text-white/65 underline underline-offset-4 transition hover:text-white/90"
         >
           Register
-        </a>
+        </Link>
       </p>
     </section>
   );
